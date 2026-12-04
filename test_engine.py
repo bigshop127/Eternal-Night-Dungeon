@@ -429,6 +429,56 @@ def run(clock):
     st = settle(eng, 3)
     check("沒規則的畫面：也不點", clicks == [] and st.rule is None)
 
+    print("10b) 截圖／點擊暫時失敗（adb 逾時）：自動不關，恢復後接著跑，連續失敗太久才停")
+    eng, grab, clicks = make_engine()
+    eng.teach("畫面A", scene("A"), (0.5, 0.5))
+    grab.image = scene("A")
+    eng.start_autoplay()
+    grab.fail = OSError("adb 沒回應（8 秒逾時）")
+    st = eng.step()
+    check("一次逾時：回報錯誤但自動沒關", st.kind == "error" and eng.autoplay and "再試" in st.message, st.message)
+    clock.t += 8
+    eng.step()
+    check("再失敗一次（8 秒後）：還是不關", eng.autoplay)
+    grab.fail = None
+    settle(eng, 3)
+    check("adb 恢復：照常點下去", eng.autoplay and len(clicks) == 1, str(len(clicks)))
+    grab.fail = OSError("adb 沒回應")
+    for _ in range(9):
+        clock.t += 8
+        st = eng.step()
+        if not eng.autoplay:
+            break
+    check("連續失敗超過 io_fail_timeout：停手並寫明", not eng.autoplay and "自動操控已停止" in st.message, st.message)
+    eng2, grab2, clicks2 = make_engine()
+    eng2.teach("畫面A", scene("A"), (0.5, 0.5))
+    grab2.image = scene("A")
+
+    def bad_click(x, y, hold=0.06):
+        raise OSError("adb input tap 失敗")
+    eng2._click = bad_click
+    eng2.start_autoplay()
+    st = settle(eng2, 3)
+    check("點擊送不出去：自動也不關", eng2.autoplay and st.kind == "error", st.message)
+    eng2._click = lambda x, y, hold=0.06: clicks2.append((x, y))
+    clock.t += 1
+    settle(eng2, 3)
+    check("恢復後補點", len(clicks2) == 1 and eng2.autoplay, str(clicks2))
+
+    print("10c) adb 逾時而且子行程還握著管線：run() 一定會回來（12/02 無聲卡死）")
+    import time as _t
+    import adb_io as A
+    hang = ("import subprocess,sys,time;"
+            "subprocess.Popen([sys.executable,'-c','import time;time.sleep(20)']);time.sleep(20)")
+    t0 = _t.time()
+    try:
+        A.run(sys.executable, "-c", hang, timeout=1.0)
+        ok = False
+    except A.AdbError as e:
+        ok = "逾時" in str(e)
+    took = _t.time() - t0
+    check("逾時丟 AdbError、不會卡住", ok and took < 1.0 + A.KILL_GRACE + 2, f"{took:.1f}s")
+
     print("11) 忘掉一個狀態")
     eng, grab, clicks = make_engine()
     eng.teach("畫面A", scene("A"), (0.5, 0.5))

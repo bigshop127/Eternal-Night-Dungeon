@@ -262,6 +262,8 @@ PHRASES: Dict[str, str] = {
     "［畫面存檔 ": " [frame saved ", "在「": "On \"", "」連續點了 ": "\" tapped ",
     " 次畫面都沒變化，已自動停止。請確認模擬器視窗在最上層、沒有被別的視窗擋住。":
         " times with no change, auto stopped. Check the emulator is on top and not covered.",
+    "——先重新連線，等一下自動再試（第 ": ". Reconnecting, will retry shortly (#",
+    "（已經連續失敗 ": " (failed for ", " 秒，自動操控已停止）": " s in a row, auto stopped)",
     "送出點擊失敗：": "Tap failed: ", "送出": "Sending ", "失敗：": " failed: ",
     "找不到視窗「": "Can't find window \"", "」——可能被關掉或縮到最小了。還原視窗就會自動接回去。":
         "\". It may be closed or minimised; it reconnects when restored.",

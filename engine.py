@@ -116,6 +116,7 @@ class Config:
     retry_after: float = 3.0               # 點了之後畫面還是同一個狀態，隔多久再點一次
     max_retries: int = 3                   # 連續重試幾次仍沒反應就停手
     unknown_timeout: float = 90.0          # 自動操控時連續認不得多久就停手
+    io_fail_timeout: float = 60.0          # 截圖／點擊（adb）暫時失敗時先重試，連續失敗這麼久才停手
     opacity: float = 0.96
     panic_key: str = C.DEFAULT_PANIC_KEY
     # 地城總覽（規則動作 map）：自動選節點與拖地圖找節點，細節見 overview.py
@@ -437,8 +438,32 @@ class Engine:
         self._victory_note = ""       # 勝利畫面記的戰鬥場數；跟同一步的「點退出」動作記錄合併，不能被蓋掉
         self._route_note = ""         # 路線走完一步／從頭開始之類的記錄，同樣跟這一步的動作記錄合併
         self._in_map = False
+        self._io_fail_since: Optional[float] = None   # 截圖／點擊連續失敗從什麼時候開始
+        self._io_fail_n = 0
         if self.planner is not None:
             self.planner.reset()
+
+    def _io_failed(self, what: str, **kw) -> Status:
+        """截圖或送點擊失敗（adb 偶爾會卡個幾秒、模擬器忙）。自動操控中先別停：
+        讓 adb 重新連線、下一輪再試；連續失敗超過 io_fail_timeout 才真的停手。
+        （12/02 一次 8 秒逾時就把整輪自動關掉，要使用者自己發現再重開。）"""
+        now = time.monotonic()
+        if self._io_fail_since is None:
+            self._io_fail_since = now
+        self._io_fail_n += 1
+        if self.adb is not None:
+            self.adb.forget()
+        waited = now - self._io_fail_since
+        if not self.autoplay or waited >= self.cfg.io_fail_timeout:
+            was = self.autoplay
+            self.stop_autoplay()
+            tail = f"（已經連續失敗 {waited:.0f} 秒，自動操控已停止）" if was else ""
+            return self._status("error", f"{what}{tail}", **kw)
+        return self._status("error", f"{what}——先重新連線，等一下自動再試（第 {self._io_fail_n} 次）", **kw)
+
+    def _io_ok(self) -> None:
+        self._io_fail_since = None
+        self._io_fail_n = 0
 
     def _status(self, kind: str, message: str = "", **kw) -> Status:
         return Status(kind, message, autoplay=self.autoplay, actions_done=self.actions_done,
@@ -555,9 +580,11 @@ class Engine:
 
         try:
             img = self.grabber.grab(region)
-        except (ValueError, OSError) as e:
+        except ValueError as e:
             self.stop_autoplay()
             return self._status("error", f"抓不到畫面：{e}")
+        except OSError as e:
+            return self._io_failed(f"抓不到畫面：{e}")
         self.last_image = img
 
         if len(self.db) == 0:
@@ -790,8 +817,8 @@ class Engine:
             self.stop_autoplay()
             return self._status("error", str(e), **info)
         except OSError as e:
-            self.stop_autoplay()
-            return self._status("error", f"送出{'點擊' if plan.kind == 'click' else '拖曳'}失敗：{e}", **info)
+            return self._io_failed(f"送出{'點擊' if plan.kind == 'click' else '拖曳'}失敗：{e}", **info)
+        self._io_ok()
 
         if plan.kind != "click":
             side = None
@@ -868,8 +895,8 @@ class Engine:
             self.stop_autoplay()
             return self._status("error", str(e), label=label)
         except OSError as e:
-            self.stop_autoplay()
-            return self._status("error", f"送出點擊失敗：{e}", label=label)
+            return self._io_failed(f"送出點擊失敗：{e}", label=label)
+        self._io_ok()
 
         self._acted_label = label
         self._acted_at = time.monotonic()

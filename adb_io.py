@@ -36,6 +36,9 @@ DEFAULT_SERIAL = "127.0.0.1:5555"
 DEFAULT_WORK_SIZE = (1161, 654)     # 沒框選過範圍時的工作尺寸（11/08 那輪真實使用的範圍大小）
 
 
+KILL_GRACE = 3.0     # adb 逾時砍掉後最多再等幾秒收尾
+
+
 class AdbError(OSError):
     """adb 出問題（找不到 adb、連不上模擬器、截圖失敗…）。是 OSError，Engine 既有的例外處理接得住。"""
 
@@ -55,13 +58,31 @@ def find_adb() -> str:
 
 
 def run(adb_path: str, *args: str, timeout: float = 10.0) -> subprocess.CompletedProcess:
+    """跑一次 adb，最多等 timeout 秒；逾時就砍掉、最多再等 KILL_GRACE 秒收尾，一定會回來。
+
+    不用 subprocess.run：它在 Windows 逾時砍掉之後會「不限時」等管線關閉，
+    要是 adb 的背景服務（或它順手開的子行程）還握著管線，整支輔助器就永遠卡在這裡、連錯誤都不會寫
+    （12/02 23:10 那一輪就是打完一場之後無聲停住）。"""
     try:
-        return subprocess.run([adb_path, *args], capture_output=True, timeout=timeout,
-                              creationflags=_CREATE_NO_WINDOW)
-    except subprocess.TimeoutExpired as e:
-        raise AdbError(f"adb 沒回應（{timeout:.0f} 秒逾時）：{' '.join(args)}") from e
+        proc = subprocess.Popen([adb_path, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, creationflags=_CREATE_NO_WINDOW)
     except OSError as e:
         raise AdbError(f"執行 adb 失敗：{e}") from e
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        try:
+            proc.communicate(timeout=KILL_GRACE)
+        except (subprocess.TimeoutExpired, OSError, ValueError):
+            # 管線還被別人握著：直接放手。別去 close 管線——讀取執行緒正卡在 read() 上握著鎖，close 會跟著卡住
+            # （測試 10c 實測過）；讀取執行緒等對方放掉管線就自己結束。
+            pass
+        raise AdbError(f"adb 沒回應（{timeout:.0f} 秒逾時）：{' '.join(args)}") from e
+    return subprocess.CompletedProcess([adb_path, *args], proc.returncode, out, err)
 
 
 def list_devices(adb_path: str) -> List[Tuple[str, str]]:
