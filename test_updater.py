@@ -111,6 +111,10 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(updater.release_notes(body, "zh"), ["檢查更新按鈕", "修 bug"])
         self.assertEqual(updater.release_notes(body, "en"), ["Check for updates button", "Fix bug"])
         self.assertEqual(updater.release_notes("just text", "zh"), [])
+        # 永夜迷城 v1.1.0 的格式：最上面還有一份下載清單（也是條列），不能被當成更新內容
+        body2 = "**下載**\n- `A_Chinese.zip`：中文\n- `A_English.zip`：English\n### 這版更新\n- 新按鈕\n### What's new\n- New button\n"
+        self.assertEqual(updater.release_notes(body2, "zh"), ["新按鈕"])
+        self.assertEqual(updater.release_notes(body2, "en"), ["New button"])
 
     def test_exe_mode_same_version(self):
         web = FakeWeb({"releases/latest": {"tag_name": "v1.0.0", "assets": []}})

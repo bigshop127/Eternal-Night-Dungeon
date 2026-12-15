@@ -181,10 +181,15 @@ def check(cfg: Config, get: Callable[[str], bytes] = http_get, git: Optional[Cal
 
 def release_notes(body: str, lang: str = "zh") -> List[str]:
     """Release 說明 → 要顯示的條列項目。說明是「中文條列…### What's new…英文條列」的格式：
-    英文介面取 What's new 後面的，中文取前面的；去掉 markdown 粗體、反引號。"""
+    英文介面取 What's new 後面的，中文取「這版更新」到 What's new 之間的；去掉 markdown 粗體、反引號。
+    （發 Release 時說明要有「### 這版更新」和「### What's new」兩段條列。）"""
     lines = body.splitlines()
     cut = next((i for i, ln in enumerate(lines) if re.search(r"what.?s new", ln, re.I)), None)
-    part = lines if cut is None else (lines[cut:] if lang == "en" else lines[:cut])
+    start = next((i for i, ln in enumerate(lines) if re.search(r"這版更新|更新內容", ln)), 0)   # 跳過前面的下載清單
+    if cut is None:
+        part = lines[start:]
+    else:
+        part = lines[cut:] if lang == "en" else lines[start if start < cut else 0:cut]
     items = [re.sub(r"\*\*|`", "", ln.strip()[2:]).strip() for ln in part if ln.strip()[:2] in ("- ", "* ")]
     if not items:
         items = [re.sub(r"\*\*|`", "", ln.strip()[2:]).strip() for ln in lines if ln.strip()[:2] in ("- ", "* ")]
