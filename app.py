@@ -60,12 +60,14 @@ from tkinter import messagebox, ttk  # noqa: E402
 import control as C  # noqa: E402
 import engine as E  # noqa: E402
 import i18n  # noqa: E402
+import updater  # noqa: E402
 i18n.install_tk(tk, messagebox)   # 英文版：所有 Tk 文字／標題／訊息框經過 i18n.T()
 import recorder as R  # noqa: E402
 import vision_state as V  # noqa: E402
 
 # ---------------------------------------------------------------- 外觀（跟水果2048同一套）
 
+VERSION = "1.1.0"
 UI_FONT = "Segoe UI" if i18n.LANG == "en" else "Microsoft JhengHei UI"
 BG = "#1c1f24"
 BG_PANEL = "#262a31"
@@ -503,7 +505,7 @@ class AssistApp(tk.Tk):
         gc.disable()
         self._next_gc = time.monotonic() + GC_EVERY
 
-        self.title("永夜迷城輔助器")
+        self.title(i18n.T("永夜迷城輔助器") + f" v{VERSION}")
         self.configure(bg=BG)
         self.attributes("-topmost", True)
         self.attributes("-alpha", self.cfg.opacity)
@@ -614,6 +616,16 @@ class AssistApp(tk.Tk):
         self.state_name = tk.Label(head, text="尚未框選範圍", bg=BG, fg=FG_DIM,
                                    font=(UI_FONT, 20, "bold"), anchor="w")
         self.state_name.pack(side="left", padx=(8, 0))
+        self.update_btn = tk.Button(head, text="檢查更新", command=lambda: self.updater.start(),
+                                    **dict(btn_style(), font=(UI_FONT, 9), padx=8, pady=2))
+        self.update_btn.pack(side="right")
+        self.updater = updater.UpdateUI(
+            self, updater.Config(repo="bigshop127/Eternal-Night-Dungeon", version=VERSION,
+                                 program_dir=updater.program_dir(__file__), lang=lambda: i18n.LANG,
+                                 keep=("config.json", "route_progress.json", "switch_memory.json")),
+            is_busy=lambda: self.engine.autoplay or (self.recorder is not None and self.recorder.recording),
+            quit_app=self._on_close, log=self._push_log, button=self.update_btn)
+        updater.cleanup_old(updater.program_dir(__file__))
         self.state_hint = tk.Label(self, text="", bg=BG, fg=FG_DIM, font=(UI_FONT, 10), anchor="w")
         self.state_hint.pack(fill="x", padx=16, pady=(0, 6))
 

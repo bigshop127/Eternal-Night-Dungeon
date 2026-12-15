@@ -58,6 +58,7 @@ _CJK = re.compile(r"[　-〿一-鿿＀-￯]")
 # ---------------------------------------------------------------- 1. 整句
 EXACT: Dict[str, str] = {
     "永夜迷城輔助器": "Evernight Labyrinth Assistant",
+    "檢查更新": "Check for updates",
     "只有框起來的範圍會被辨識與操作　　Esc 取消": "Only the area you select is watched and clicked.    Esc = cancel",
     "方向鍵微調位置（Shift＝改大小，Ctrl＝一次 10px）　Enter 確定　重新拖曳可重框　Esc 取消":
         "Arrow keys nudge (Shift = resize, Ctrl = 10px steps)   Enter = OK   drag again to redo   Esc = cancel",

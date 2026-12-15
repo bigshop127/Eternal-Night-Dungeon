@@ -74,6 +74,13 @@
 
 出問題時，資料夾裡的 `app_log.txt`（動作記錄）和 `debug_frames\`（當時的畫面）最有幫助。
 
+### 更新
+按面板右上的 **「檢查更新」**：有新版會列出更新內容，按「是」就自動下載、安裝並重新開啟。你的設定（`config.json`）、路線進度和換邊記憶都會保留；`templates\`、`rules.json` 會換成新版附的，你自己教過的舊檔會先備份到 `backup\update_…\` 資料夾。輔助器執行中不能更新，要先停止。
+- 用 `git clone` 下載的：用 git 更新到 GitHub 最新版（本機改過程式檔就不會自動更新，會告訴你原因）
+- 用 **Download ZIP** 下載的：GitHub 上版本號比較新時，下載最新的原始碼蓋過去
+- **免安裝版（exe）**：有新的 Release 時，下載同語言的 zip 換上新版（v1.1.0 以後的 exe 才有這個按鈕；更早的要先手動下載一次）
+- 需要網路連到 GitHub。
+
 ### 常見問題
 - **其他模擬器（雷電、MuMu、夜神）可以嗎？** 沒有測試過。輔助器會試著連這些模擬器常用的 ADB 位址，理論上打開模擬器的 ADB 就能用；
   但有些模擬器縮到最小時會暫停畫面，背景模式就會看不到東西。雷電模擬器的 ADB 連線方式比較不一樣，可能連不上。
@@ -148,6 +155,13 @@ In that case open "Adjust…" and **untick "Follow the fixed route"** to use the
 - The run is finished (Challenge Complete)
 
 When something goes wrong, `app_log.txt` (action log) and `debug_frames\` (screenshots from that moment) in the folder are the most useful things to share.
+
+### Updating
+Press **“Check for updates”** at the top right of the panel. If there is a new version it shows what's new; answer Yes and it downloads, installs and restarts by itself. Your settings (`config.json`), route progress and side-switch memory are kept; `templates\` and `rules.json` are replaced by the new version's, and anything you taught it is backed up to `backup\update_…\` first. Stop the assistant before updating.
+- Downloaded with `git clone`: updates with git to the latest GitHub version (if you changed program files it won't, and tells you why)
+- Downloaded with **Download ZIP**: when GitHub has a newer version number, it downloads the latest source over it
+- **No-install version (exe)**: when there is a new Release, it downloads the zip in the same language (exe builds from v1.1.0 on have the button; older ones need one manual download)
+- Needs an internet connection to GitHub.
 
 ### FAQ
 - **Other emulators (LDPlayer, MuMu, Nox)?** Not tested. The assistant tries their usual ADB addresses, so it may work once ADB is enabled in the emulator.
