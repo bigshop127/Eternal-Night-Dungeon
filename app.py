@@ -67,7 +67,7 @@ import vision_state as V  # noqa: E402
 
 # ---------------------------------------------------------------- 外觀（跟水果2048同一套）
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 UI_FONT = "Segoe UI" if i18n.LANG == "en" else "Microsoft JhengHei UI"
 BG = "#1c1f24"
 BG_PANEL = "#262a31"

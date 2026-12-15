@@ -176,7 +176,7 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.read("templates.json"), "my calibration")
         self.assertEqual(self.read("rules.json"), "new rules")
         self.assertEqual(self.read("templates/a.png"), "img")
-        backups = os.listdir(os.path.join(self.d, "backup"))
+        backups = [n for n in os.listdir(os.path.join(self.d, "backup")) if n.startswith("update_")]
         self.assertEqual(len(backups), 1)
         self.assertTrue(backups[0].startswith("update_1.0.0_"))
         bak = os.path.join(self.d, "backup", backups[0])
@@ -210,9 +210,88 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(target, os.path.join(self.d, "Helper.exe"))
         self.assertEqual(self.read("Helper.exe"), "new exe")
         self.assertEqual(self.read("Helper.exe.old"), "old exe")
-        self.assertFalse(os.path.exists(os.path.join(self.d, "backup")))      # exe 不進備份；沒有資料檔被換
+        self.assertEqual([n for n in os.listdir(os.path.join(self.d, "backup")) if n.startswith("update_")
+                          and os.listdir(os.path.join(self.d, "backup", n))], [])   # exe 不進備份；沒有資料檔被換
         updater.cleanup_old(self.d)
         self.assertFalse(os.path.exists(os.path.join(self.d, "Helper.exe.old")))
+        self.assertEqual(os.listdir(os.path.join(self.d, "backup")), ["installed_files.txt"])
+
+    # ---- 新版開起來就把舊版刪掉（12/16）
+    def _zip_update(self, files, version="1.0.0", keep=("config.json",)):
+        z = make_zip(files, top="Helper-main/")
+        updater.install(cfg(self.d, version=version, keep=keep), updater.Update("zip", version, "9", [], url="u"),
+                        get=lambda u: z, pip=lambda d: None)
+
+    def updates(self):
+        b = os.path.join(self.d, "backup")
+        return sorted(n for n in os.listdir(b) if n.startswith("update_")) if os.path.isdir(b) else []
+
+    def test_old_version_deleted_after_new_one_starts(self):
+        self.write("app.py", "old app")
+        self.write("config.json", "mine")
+        self.write("backup/20261122_before_english/x.txt", "my own backup")   # 永夜自己的備份：不碰
+        self._zip_update({"app.py": "new app", "config.json": "{}"})
+        ups = self.updates()
+        self.assertEqual(len(ups), 1)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "backup", ups[0], "INCOMPLETE")))
+        self.assertEqual(updater.cleanup_old(self.d), 1)                       # 新版啟動
+        self.assertEqual(self.updates(), [])
+        self.assertEqual(self.read("app.py"), "new app")
+        self.assertEqual(self.read("config.json"), "mine")
+        self.assertEqual(self.read("backup/20261122_before_english/x.txt"), "my own backup")
+
+    def test_unfinished_update_backup_is_kept(self):
+        self.write("app.py", "old app")
+        z = make_zip({"app.py": "new app"})
+        orig = updater.apply_files
+
+        def boom(*a, **k):
+            raise OSError("disk full")
+        updater.apply_files = boom
+        try:
+            with self.assertRaises(updater.UpdateError):
+                updater.install(cfg(self.d), updater.Update("zip", "1.0.0", "2", [], url="u"), get=lambda u: z,
+                                pip=lambda d: None)
+        finally:
+            updater.apply_files = orig
+        ups = self.updates()
+        self.assertEqual(len(ups), 1)
+        updater.cleanup_old(self.d)
+        self.assertEqual(self.updates(), ups)                                  # 沒做完：留著不刪
+
+    def test_legacy_backup_without_marker_is_deleted(self):
+        self.write("backup/update_1.2.0_20261215-120000/rules.json", "old")    # 舊版 updater 留下的
+        self.write("Helper.exe.old", "x")
+        self.assertEqual(updater.cleanup_old(self.d), 2)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "backup")))      # 空了就收掉
+
+    def test_files_dropped_by_new_version_are_removed(self):
+        self.write("app.py", "v1")
+        self._zip_update({"app.py": "v1", "old_mod.py": "x", "data/old.png": "p", "config.json": "{}",
+                          "README.md": "r"})
+        updater.cleanup_old(self.d)
+        self.write("my_notes.txt", "mine")                                     # 使用者自己的檔：不在清單上
+        self.write("config.json", "mine")
+        self._zip_update({"app.py": "v2", "README.md": "r"}, version="1.1.0")   # 新版拿掉 old_mod.py、data/
+        self.assertFalse(os.path.exists(os.path.join(self.d, "old_mod.py")))
+        self.assertFalse(os.path.exists(os.path.join(self.d, "data")))          # 搬空的資料夾也收掉
+        self.assertEqual(self.read("config.json"), "mine")                     # keep：清單上有也不動
+        self.assertEqual(self.read("my_notes.txt"), "mine")
+        bak = os.path.join(self.d, "backup", self.updates()[0])
+        self.assertTrue(os.path.exists(os.path.join(bak, "old_mod.py")))       # 先搬進備份
+        updater.cleanup_old(self.d)
+        self.assertEqual(self.updates(), [])
+        self.assertEqual(updater.read_manifest(self.d)[-2:], ["README.md", "app.py"])
+
+    def test_manifest_with_bad_paths_is_ignored(self):
+        self.write("../outside.txt", "x")
+        self.addCleanup(lambda: os.path.exists(os.path.join(self.d, "..", "outside.txt"))
+                        and os.remove(os.path.join(self.d, "..", "outside.txt")))
+        self.write("backup/keepme.txt", "x")
+        updater.write_manifest(self.d, ["../outside.txt", "backup/keepme.txt"])
+        self._zip_update({"app.py": "v2"})
+        self.assertTrue(os.path.exists(os.path.join(self.d, "..", "outside.txt")))
+        self.assertTrue(os.path.exists(os.path.join(self.d, "backup", "keepme.txt")))
 
     def test_identical_files_untouched(self):
         self.write("app.py", "same")

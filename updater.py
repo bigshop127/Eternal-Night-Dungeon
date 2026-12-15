@@ -13,6 +13,11 @@ Stephen-Curry-Assistant／Fruit-Assist-bot／Gem-Sort／Eternal-Night-Dungeon／
 
 使用者資料：Config.keep 列的檔案（config.json…）已經存在就絕不覆蓋；其他會被換掉的資料檔先備份到
 backup\\update_<舊版本>_<時間>\\。requirements.txt 有變就自動 pip install（原始碼版）。
+
+舊版自動刪除（12/16）：新版開起來（app 啟動時呼叫 cleanup_old）就把舊版刪掉——*.exe.old、
+backup\\update_*\\ 整個資料夾（裡面是被換掉的舊檔＋新版已經沒有的舊檔）。更新做到一半失敗的那份備份
+裡面會留著 INCOMPLETE 標記，不會被刪。新版已經沒有的舊檔怎麼知道：每次更新把裝上去的檔案清單記在
+backup\\installed_files.txt，下次更新時「清單上有、新版沒有」的檔案就搬進備份（keep 的使用者資料不動）。
 只用標準函式庫。
 """
 from __future__ import annotations
@@ -36,6 +41,10 @@ HTTP_TIMEOUT = 30
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0               # CREATE_NO_WINDOW：git／pip 不閃黑視窗
 DETACHED = 0x00000008 | 0x00000200 if os.name == "nt" else 0   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 VERSION_RE = re.compile(r"""^VERSION\s*=\s*["']([^"']+)["']""", re.M)
+BACKUP_DIR = "backup"
+BACKUP_PREFIX = "update_"
+INCOMPLETE = "INCOMPLETE"                       # 備份資料夾裡有這個檔＝那次更新沒做完，保留不刪
+MANIFEST = os.path.join(BACKUP_DIR, "installed_files.txt")   # 上次更新裝了哪些檔（找出新版已經沒有的舊檔）
 
 
 class UpdateError(Exception):
@@ -263,6 +272,60 @@ def apply_files(src_root: str, dst_root: str, keep: Sequence[str], backup_dir: s
     return changed
 
 
+def package_files(src_root: str) -> List[str]:
+    """新版套件裡的所有檔案（相對路徑，用 / 分隔）。"""
+    out = []
+    for folder, _dirs, files in os.walk(src_root):
+        for name in files:
+            out.append(os.path.relpath(os.path.join(folder, name), src_root).replace(os.sep, "/"))
+    return sorted(out)
+
+
+def read_manifest(program_dir: str) -> List[str]:
+    data = _read(os.path.join(program_dir, MANIFEST))
+    if not data:
+        return []
+    return [ln.strip() for ln in data.decode("utf-8", "replace").splitlines() if ln.strip()]
+
+
+def write_manifest(program_dir: str, files: Sequence[str]) -> None:
+    path = os.path.join(program_dir, MANIFEST)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# 自動更新裝上去的檔案（下次更新用來找出新版已經沒有的舊檔）。不用動它。\n")
+        f.write("\n".join(files) + "\n")
+
+
+def remove_stale(dst_root: str, old: Sequence[str], new: Sequence[str], keep: Sequence[str],
+                 backup_dir: str) -> List[str]:
+    """上次更新裝的檔（old）新版已經沒有（不在 new）→ 搬進 backup_dir（新版開起來後跟著備份一起刪）。
+    只動清單上的檔；keep 的使用者資料、清單裡跳出資料夾的怪路徑一律不碰。回傳搬走了哪些。"""
+    norm = lambda r: os.path.normcase(os.path.normpath(r))   # noqa: E731
+    skip = {norm(r) for r in new} | {norm(k) for k in keep} | {norm(MANIFEST)}
+    root = os.path.abspath(dst_root)
+    moved: List[str] = []
+    for rel in old:
+        if rel.startswith("#") or norm(rel) in skip:
+            continue
+        p = os.path.normpath(rel)
+        if p.startswith("..") or os.path.isabs(p) or norm(p).startswith(norm(BACKUP_DIR) + os.sep):
+            continue
+        src = os.path.join(root, p)
+        if not os.path.isfile(src):
+            continue
+        dst = os.path.join(backup_dir, p)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if os.path.exists(dst):
+            os.remove(dst)
+        os.replace(src, dst)                     # 同一顆磁碟：搬移＝改名（正在跑的 exe 也可以）
+        moved.append(rel)
+        d = os.path.dirname(src)                 # 搬空的子資料夾順便收掉
+        while os.path.normcase(d) != os.path.normcase(root) and os.path.isdir(d) and not os.listdir(d):
+            os.rmdir(d)
+            d = os.path.dirname(d)
+    return moved
+
+
 def _python_exe() -> str:
     exe = sys.executable
     d, n = os.path.split(exe)
@@ -294,9 +357,17 @@ def install(cfg: Config, up: Update, get: Callable[[str], bytes] = http_get,
             try:
                 root = extract_root(data, tmp)
                 stamp = time.strftime("%Y%m%d-%H%M%S")
-                backup = os.path.join(cfg.program_dir, "backup", f"update_{cfg.version}_{stamp}")
+                backup = os.path.join(cfg.program_dir, BACKUP_DIR, f"{BACKUP_PREFIX}{cfg.version}_{stamp}")
+                os.makedirs(backup, exist_ok=True)
+                marker = os.path.join(backup, INCOMPLETE)
+                with open(marker, "w", encoding="utf-8") as f:       # 做完才拿掉；沒做完的備份不會被自動刪
+                    f.write("update not finished / 更新沒做完：這裡是舊版備份，不會自動刪除\n")
                 running = sys.executable if up.mode == "exe" else None
                 apply_files(root, cfg.program_dir, cfg.keep, backup, running)
+                files = package_files(root)
+                remove_stale(cfg.program_dir, read_manifest(cfg.program_dir), files, cfg.keep, backup)
+                write_manifest(cfg.program_dir, files)
+                os.remove(marker)
                 if up.mode == "exe":
                     exes = [n for n in os.listdir(root) if n.lower().endswith(".exe")]
                     same = os.path.basename(sys.executable)
@@ -333,17 +404,38 @@ def program_dir(module_file: str) -> str:
     return os.path.dirname(os.path.abspath(module_file))
 
 
-def cleanup_old(program_dir: str) -> None:
-    """啟動時呼叫：刪掉上次更新留下的 *.exe.old。"""
+def cleanup_old(program_dir: str) -> int:
+    """啟動時呼叫（新版已經開起來了）：刪掉舊版——上次更新留下的 *.exe.old，以及 backup\\update_*\\
+    舊版備份資料夾（有 INCOMPLETE 標記的＝更新沒做完，保留）。backup\\ 裡別的東西不碰。回傳刪了幾項。"""
+    removed = 0
     try:
         for n in os.listdir(program_dir):
             if n.lower().endswith(".exe.old"):
                 try:
                     os.remove(os.path.join(program_dir, n))
+                    removed += 1
                 except OSError:
                     pass
     except OSError:
         pass
+    bdir = os.path.join(program_dir, BACKUP_DIR)
+    try:
+        names = os.listdir(bdir)
+    except OSError:
+        return removed
+    for n in names:
+        p = os.path.join(bdir, n)
+        if not n.startswith(BACKUP_PREFIX) or not os.path.isdir(p) or os.path.exists(os.path.join(p, INCOMPLETE)):
+            continue
+        shutil.rmtree(p, ignore_errors=True)
+        if not os.path.exists(p):
+            removed += 1
+    try:
+        if not os.listdir(bdir):
+            os.rmdir(bdir)
+    except OSError:
+        pass
+    return removed
 
 
 # ---------------------------------------------------------------- Tk 按鈕
@@ -456,7 +548,8 @@ class UpdateUI:
                                           f"Update failed:\n\n{val}"), parent=self.root)
             return
         self.log(t("更新完成，重新開啟中…", "Updated; restarting…"))
-        messagebox.showinfo(title, t("更新完成！按確定後會自動重新開啟。", "Update installed! Press OK to restart."), parent=self.root)
+        messagebox.showinfo(title, t("更新完成！按確定後會自動重新開啟；新版開好後舊版會自動刪除。",
+                                       "Update installed! Press OK to restart; the old version is removed once the new one is running."), parent=self.root)
         try:
             restart(val, self.cfg.program_dir)
         except Exception as e:
