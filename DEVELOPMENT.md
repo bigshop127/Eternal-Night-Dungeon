@@ -351,7 +351,7 @@
 | 檔案 | 用途 |
 |---|---|
 | `app.py` | 面板、框選遮罩、標記對話框、錄製/自動操控的按鈕 |
-| `updater.py` | 面板右上「檢查更新」（git clone／Download ZIP／exe 自動判斷，下載安裝後重開；exe 版跟最新 Release；`templates\`、`rules.json` 換新前先備份到 `backup\update_…\`）；**五個遊戲輔助器共用同一份**，正本在 Stephen-Curry-Assistant，改了要同步；測試 `test_updater.py` |
+| `updater.py` | 面板右上「檢查更新」（git clone／Download ZIP／exe 自動判斷，下載安裝後重開；exe 版跟最新 Release；`templates\`、`rules.json` 換新前先備份到 `backup\update_…\`）；**五個遊戲輔助器共用同一份**，正本在 Stephen-Curry-Assistant，改了要同步。**發 Release**：VERSION 要先升、tag 用 `v<VERSION>`、zip 名稱結尾 `_Chinese.zip`／`_English.zip`；說明要有「### 這版更新」「### What's new」兩段條列（面板會照介面語言取來顯示），上面的下載清單不要用「- 」條列（舊版 exe 的解析會把它當成更新內容）；測試 `test_updater.py` |
 | `engine.py` | 範圍追蹤、擷取→辨識→點擊的判斷、設定檔、規則簿 |
 | `vision_state.py` | 螢幕擷取、狀態樣板庫（樣板比對） |
 | `overview.py` | 地城總覽：圖釘偵測、節點分類、英雄偵測（左右隊）、優先序與治療閘門、規劃器（點／拖／等／停）。純邏輯，不碰 tkinter 與滑鼠 |
