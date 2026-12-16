@@ -6,7 +6,8 @@
 點擊座標再等比換算回模擬器的解析度。
 
 實測（11/22，BlueStacks「1」＝127.0.0.1:5555、1280×720、視窗縮到最小）：原始格式 screencap 約 0.15 秒、畫面是即時的。
-BlueStacks 要在「設定 → 進階 → Android 偵錯橋（ADB）」打開（這台已經打開了，水果2048那時候開的）。
+BlueStacks 要在「設定 → 進階 → Android 偵錯橋（ADB）」打開（這台已經打開了，水果2048那時候開的）；
+雷電在「設定 → 其他設定 → ADB 調試 → 開啟本地連接」（位址 127.0.0.2:5555，見 ldplayer.py）。
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ _CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0     # 不然每呼叫�
 _DEVICE_LINE = re.compile(r"^(\S+)\s+(\w+)")
 
 # BlueStacks 多開每個實例 +10（5555＝「1」、5565＝「2」…）；其他模擬器常見的埠也順便掃
-_COMMON_PORTS = (5555, 5565, 5575, 5585, 5595, 7555, 16384, 16416, 62001, 62025)
+_COMMON_PORTS = (5555, 5565, 5575, 5585, 5595, 5557, 5559, 5561, 7555, 16384, 16416, 62001, 62025)   # ＋雷電多開 5557/5559…
 _BLUESTACKS_CONF = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "BlueStacks_nxt", "bluestacks.conf")
 _PORT_LINE = re.compile(r'^bst\.instance\.[^.]+\.status\.adb_port="(\d+)"', re.M)
 
@@ -51,10 +52,15 @@ def find_adb() -> str:
     for root in (os.environ.get("ProgramFiles", r"C:\Program Files"),
                  os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")):
         cands += [os.path.join(root, "BlueStacks_nxt", "HD-Adb.exe"), os.path.join(root, "BlueStacks", "HD-Adb.exe")]
+    try:
+        import ldplayer
+        cands += ldplayer.adb_paths()          # 只裝雷電的人：用雷電附的 adb.exe
+    except Exception:  # noqa: BLE001 — 找不到就算了
+        pass
     for c in cands:
         if c and "%" not in c and os.path.exists(c):
             return c
-    raise AdbError("找不到 adb.exe。請安裝 Android Platform-Tools，或確認 BlueStacks 有裝在預設位置。")
+    raise AdbError("找不到 adb.exe。請安裝 Android Platform-Tools，或確認 BlueStacks／雷電有裝好。")
 
 
 def run(adb_path: str, *args: str, timeout: float = 10.0) -> subprocess.CompletedProcess:
@@ -129,6 +135,17 @@ def emulator_ports() -> List[int]:
     return list(dict.fromkeys(ports + list(_COMMON_PORTS)))
 
 
+def emulator_serials(host: str = "127.0.0.1") -> List[str]:
+    """自動找模擬器時要試的位址：BlueStacks／常見埠＋雷電每一台（127.0.0.2:埠，見 ldplayer.py）。"""
+    out = [f"{host}:{p}" for p in emulator_ports()]
+    try:
+        import ldplayer
+        out += [i.serial for i in ldplayer.instances()]
+    except Exception:  # noqa: BLE001
+        pass
+    return list(dict.fromkeys(out))
+
+
 def decode_raw_screencap(data: bytes) -> np.ndarray:
     """`screencap`（不加 -p）的原始輸出：表頭 12 或 16 bytes（寬、高、格式[、色域]）＋RGBA。比 PNG 快很多（不用壓縮）。"""
     if len(data) < 12:
@@ -185,10 +202,10 @@ class AdbBackend:
             self._serial = self.serial_wanted
             return self._serial
         host = self.serial_wanted.rsplit(":", 1)[0] if ":" in self.serial_wanted else "127.0.0.1"
-        alive = [f"{host}:{p}" for p in emulator_ports() if try_connect(path, f"{host}:{p}")]
+        alive = [sr for sr in emulator_serials(host) if try_connect(path, sr)]
         if not alive:
             raise AdbError(f"連不到模擬器 {self.serial_wanted}，也沒找到其他開著 ADB 的模擬器。"
-                           f"確認 BlueStacks 有開、設定 → 進階 → ADB 有打開。")
+                           f"確認模擬器（BlueStacks 或雷電）有開、ADB 有打開（可按「開啟 ADB」）。")
         pick = alive[0]
         if len(alive) > 1 and self._chooser is not None:
             pick = self._chooser(alive, lambda s: self._screencap_from(path, s)) or alive[0]
@@ -266,5 +283,5 @@ class AdbTracker:
         return None
 
 
-__all__ = ["AdbError", "AdbBackend", "AdbTracker", "find_adb", "decode_raw_screencap", "emulator_ports",
+__all__ = ["AdbError", "AdbBackend", "AdbTracker", "find_adb", "decode_raw_screencap", "emulator_ports", "emulator_serials",
            "DEFAULT_SERIAL", "DEFAULT_WORK_SIZE"]

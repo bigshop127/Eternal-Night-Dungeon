@@ -11,7 +11,7 @@
 | [**EvernightAssistant_Chinese.zip**](https://github.com/bigshop127/Eternal-Night-Dungeon/releases/latest/download/EvernightAssistant_Chinese.zip) | 中文介面，免安裝 Python |
 | [**EvernightAssistant_English.zip**](https://github.com/bigshop127/Eternal-Night-Dungeon/releases/latest/download/EvernightAssistant_English.zip) | English interface, no Python needed |
 
-> ⚠️ **目前只在 BlueStacks 5 上測試過。 / Only tested on BlueStacks 5 so far.**
+> ⚠️ **在 BlueStacks 5 上測試過；雷電模擬器（LDPlayer 14）測過連線與截圖。 / Tested on BlueStacks 5; LDPlayer 14 tested for connection and screenshots.**
 
 ---
 
@@ -32,11 +32,11 @@
 
 ### 需要什麼
 - Windows 10／11
-- **BlueStacks 5**（其他模擬器沒測過，見「常見問題」）
+- **BlueStacks 5** 或**雷電模擬器**（LDPlayer 9／14，見下面「用雷電模擬器」；其他模擬器沒測過）
 - 遊戲語言：**繁體中文或英文**（這兩種的畫面都已經教過了）
 
 ### 第一次：在 BlueStacks 打開 ADB（只要做一次）
-背景操控要透過 ADB（Android 偵錯橋）。
+背景操控要透過 ADB（Android 偵錯橋）。最簡單：按面板最下面的 **「開啟 ADB」**，輔助器會幫你改好設定並重開模擬器（**模擬器裡正在玩的東西會被關掉**，改之前自動備份）。也可以自己開：
 1. 打開 BlueStacks，點右側工具列的**齒輪「設定」**。
 2. 左邊選 **「進階」**。
 3. 打開 **「Android 偵錯橋（ADB）」** 開關。下面會顯示位址，例如 `127.0.0.1:5555`。
@@ -45,6 +45,14 @@
 
 不用另外安裝 adb：輔助器會自動使用 BlueStacks 附的 `HD-Adb.exe`。
 預設連 `127.0.0.1:5555`；連不上時會自動找開著 ADB 的那一台。
+
+### 用雷電模擬器（LDPlayer 9／14）
+雷電也可以用，ADB 的開法跟 BlueStacks 不一樣，二選一：
+- **按面板的「開啟 ADB」**（BlueStacks 沒開、只開雷電時，按下去就是處理雷電）：輔助器會關掉那台雷電 → 把 `vms\config\leidian<編號>.config` 裡的 `basicSettings.adbDebug` 改成 `1`（改之前自動備份成 `.bak-時間`）→ 重新開啟。**那台雷電裡正在玩的東西會被關掉**，其他雷電多開不受影響。
+- **自己開**：雷電右邊工具列 **⚙ 設定 → 其他設定 → ADB 調試**，選 **「開啟本地連接」** → 儲存 → 重開雷電。
+
+位址：第 1 台是 **`127.0.0.2:5555`**（多開的第 2 台 `127.0.0.2:5557`、第 3 台 `5559`…）。故意用 `127.0.0.2`，是為了跟 BlueStacks「1」的 `127.0.0.1:5555` 錯開——兩個模擬器同時開也不會連錯台；只開雷電時，預設的 `127.0.0.1:5555` 也連得到它。解析度用 16:9（1280×720 或 1600×900）。沒裝 Platform-Tools／BlueStacks 也不用另外裝 adb，會用雷電附的 `adb.exe`。
+> 雷電 14 上已實測：打開 ADB、連線、截圖、觸控格式。雷電打開「本地連接」後 ADB 埠會開在整台電腦上，在公共 Wi-Fi 等不信任的網路上，用完可以把 ADB 調試關掉。
 
 ### 安裝與啟動
 - **免安裝版（建議）**：下載 zip、整個解壓縮到一個資料夾，雙擊裡面的 `永夜迷城輔助器.exe`。
@@ -82,8 +90,8 @@
 - 需要網路連到 GitHub。
 
 ### 常見問題
-- **其他模擬器（雷電、MuMu、夜神）可以嗎？** 沒有測試過。輔助器會試著連這些模擬器常用的 ADB 位址，理論上打開模擬器的 ADB 就能用；
-  但有些模擬器縮到最小時會暫停畫面，背景模式就會看不到東西。雷電模擬器的 ADB 連線方式比較不一樣，可能連不上。
+- **其他模擬器（MuMu、夜神）可以嗎？** 沒有測試過（雷電可以，見上面「用雷電模擬器」）。輔助器會試著連這些模擬器常用的 ADB 位址，理論上打開模擬器的 ADB 就能用；
+  但有些模擬器縮到最小時會暫停畫面，背景模式就會看不到東西。
 - **畫面比例**：請用 16:9 的解析度（例如 1280×720、1600×900、1920×1080）。
 - **不想用背景模式**：按面板下面的「操控」切成「前景滑鼠」，再按「① 框選畫面範圍」框出遊戲畫面。這時模擬器要留在最上層。
 - **換英文介面**：在資料夾的 `config.json` 加上 `"language": "en"`（或下載英文版）。
@@ -113,11 +121,11 @@ Different heroes or lineups need no setup.
 
 ### Requirements
 - Windows 10 / 11
-- **BlueStacks 5** (other emulators are untested, see FAQ)
+- **BlueStacks 5** or **LDPlayer** (9 / 14, see “Using LDPlayer” below; other emulators are untested)
 - Game language: **English or Traditional Chinese** (screens for both are already taught)
 
 ### First time: enable ADB in BlueStacks (once)
-Background control uses ADB (Android Debug Bridge).
+Background control uses ADB (Android Debug Bridge). Easiest: press **“Turn on ADB”** at the bottom of the panel; the assistant changes the setting and restarts the emulator (**whatever is running in the emulator will be closed**; the settings file is backed up first). Or do it yourself:
 1. Open BlueStacks and click the **gear icon (Settings)** on the right-hand toolbar.
 2. Choose **Advanced** on the left.
 3. Turn on **Android Debug Bridge (ADB)**. An address is shown below it, e.g. `127.0.0.1:5555`.
@@ -126,6 +134,14 @@ Background control uses ADB (Android Debug Bridge).
 
 No separate adb install is needed: the assistant uses the `HD-Adb.exe` that comes with BlueStacks.
 It connects to `127.0.0.1:5555` by default and falls back to whichever emulator has ADB running.
+
+### Using LDPlayer (LDPlayer 9 / 14)
+LDPlayer works too. Its ADB switch is different from BlueStacks'; pick one:
+- **Press “Turn on ADB” on the panel** (with BlueStacks closed and only LDPlayer running, the button works on LDPlayer): the app closes that LDPlayer instance → sets `basicSettings.adbDebug` to `1` in `vms\config\leidian<number>.config` (backed up first as `.bak-<time>`) → starts it again. **Whatever is running in that instance will be closed**; other LDPlayer instances are not touched.
+- **Do it yourself**: LDPlayer right toolbar **⚙ Settings → Other settings → ADB debugging**, choose **“Open local connection”** → save → restart LDPlayer.
+
+Address: the first instance is **`127.0.0.2:5555`** (second `127.0.0.2:5557`, third `5559`, …). `127.0.0.2` is used on purpose so it never collides with BlueStacks “1” at `127.0.0.1:5555` – both emulators can run at the same time; with only LDPlayer running, the default `127.0.0.1:5555` reaches it too. Use a 16:9 resolution (1280×720 or 1600×900). No separate adb install needed: without Platform-Tools/BlueStacks it uses LDPlayer's own `adb.exe`.
+> Tested on LDPlayer 14: turning ADB on, connecting, screenshots and the touch format. With “local connection” on, LDPlayer opens its ADB port on the whole PC; on untrusted networks (public Wi-Fi) you can turn ADB debugging off when you're done.
 
 ### Install & start
 - **No-install version (recommended)**: download the zip, extract the whole thing into a folder, and double-click `EvernightAssistant.exe`.
@@ -164,8 +180,8 @@ Press **“Check for updates”** at the top right of the panel. If there is a n
 - Needs an internet connection to GitHub.
 
 ### FAQ
-- **Other emulators (LDPlayer, MuMu, Nox)?** Not tested. The assistant tries their usual ADB addresses, so it may work once ADB is enabled in the emulator.
-  Some emulators pause rendering when minimised, which breaks background mode. LDPlayer exposes ADB differently and may not connect.
+- **Other emulators (MuMu, Nox)?** Not tested (LDPlayer works, see “Using LDPlayer”). The assistant tries their usual ADB addresses, so it may work once ADB is enabled in the emulator.
+  Some emulators pause rendering when minimised, which breaks background mode.
 - **Screen ratio**: use a 16:9 resolution (e.g. 1280×720, 1600×900, 1920×1080).
 - **Prefer not to use background mode**: switch "Mode" at the bottom of the panel to mouse, then click "① Select area" and drag around the game screen. The emulator must stay on top in this mode.
 

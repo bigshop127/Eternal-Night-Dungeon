@@ -406,3 +406,21 @@ python tools/replay_session.py sessions/<時間> --engine   # 真實錄製畫面
 **啟動 pythonw 時 `-WindowStyle` 一定要明確寫 `Normal`。**省略不寫會繼承桌面捷徑的最小化狀態
 （捷徑本身是 `WindowStyle=7` 用來壓掉 PowerShell 黑視窗），輔助器一開就縮在工作列；寫 `Hidden` 更慘，
 程式在跑但完全看不到視窗。
+
+## 雷電模擬器（LDPlayer）支援（2026-12-17，v1.2.0）
+使用者裝了雷電 14 要用，五個輔助器一起加。**共用檔（五份一模一樣，正本在 Stephen-Curry-Assistant，改了要同步＋各跑 `test_emulators`）**：
+`ldplayer.py`（找安裝、列多開、讀／改 ADB 開關、關／開模擬器）、`emulators.py`（BlueStacks＋雷電合在一起給面板用）、`bluestacks.py`、`test_emulators.py`。
+
+12/16 在雷電 14.0.36（Android 14、1600×900、DPI 240）實測到的：
+- 「設定 → 其他設定 → ADB 調試 → 開啟本地連接」＝`<安裝資料夾>\vms\config\leidian<編號>.config`（JSON）的 `"basicSettings.adbDebug": 1`（關＝0）。
+  雷電開著時改了不算、關掉時還會寫回，所以一鍵開 ADB＝`ldconsole quit --index n` → 改這一欄（先備份 `.bak-時間`）→ `ldconsole launch --index n`。只動那一台，其他多開不受影響。
+- 安裝位置看註冊表 `HKCU／HKLM\Software\XuanZhi\<LDPlayer9|LDPlayer14…>\InstallDir`；多開清單＝`ldconsole list2`（編號,標題,頂層視窗,綁定視窗,Android 開好了(1/0),PID,VBox PID,寬,高,DPI）。
+- 第 n 台的 ADB 埠＝5555＋2n，由 `VBoxNetNAT` 綁 **0.0.0.0**。BlueStacks「1」也是 5555 但綁 **127.0.0.1**：兩個同時開時 127.0.0.1:5555 連到 BlueStacks（比較明確的位址優先），
+  **雷電要用 127.0.0.2:5555**（127.x 全是本機，只有綁 0.0.0.0 的雷電收得到）。所以雷電的位址一律寫 127.0.0.2:埠；只開雷電時 127.0.0.1:5555 也會連到它。
+  `adb_io` 自動找模擬器時多試雷電每一台的 127.0.0.2 位址＋5557/5559/5561。
+- 觸控裝置 `/dev/input/event4`「input」，**protocol B**（ABS_MT_SLOT／TRACKING_ID，按下 TRACKING_ID n＋BTN_TOUCH DOWN＋X＋Y，移動只送變的那一軸，放開 TRACKING_ID ffffffff），座標＝像素 0～1599／0～899。BlueStacks 是 protocol A、0～32767。
+- 雷電沒裝 Platform-Tools 時用雷電附的 `adb.exe`（`ldplayer.adb_paths()`）。兩個不同版本的 adb 混用會互相把 server 殺掉重開，輔助器自己一律用同一支。
+- 面板「開啟 ADB」選哪台：有清單的面板（Curry、攻城牆）＝清單選的那台（`emulators.selected`）；沒清單的＝`emulators.pick`：位址對得上且開著就是它，
+  兩種都裝時只開一種就用開著的那種（預設位址 127.0.0.1:5555 是 BlueStacks「1」，只開雷電的人按下去不能去動 BlueStacks），兩種都開／都沒開就不猜、請使用者選或填位址。
+- **還沒實機做的**：在雷電上整局玩（截圖、連線、觸控格式、一鍵開 ADB 的設定檔改法都實測過；`enable_adb` 整段關→改→開是照手動實測的步驟寫的）。
+- **這個專案改的**：面板底列新增「開啟 ADB」按鈕（以前沒有）；新字串的英文在 i18n.py。

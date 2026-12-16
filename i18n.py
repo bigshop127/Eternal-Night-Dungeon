@@ -156,8 +156,11 @@ EXACT: Dict[str, str] = {
     "畫面上疊著彈窗或被壓暗，先不動": "A popup or dimmed overlay is on the map, waiting",
     "圖釘暫時看不到（閃爍或被遮住），等一下再看": "Pins hidden for a moment (blinking or covered), checking again",
     "沒看到圖釘，再確認一下不是閃爍": "No pins seen, double-checking it's not blinking",
-    "找不到 adb.exe。請安裝 Android Platform-Tools，或確認 BlueStacks 有裝在預設位置。":
-        "adb.exe not found. Install Android Platform-Tools, or check BlueStacks is installed in its default folder.",
+    "找不到 adb.exe。請安裝 Android Platform-Tools，或確認 BlueStacks／雷電有裝好。":
+        "adb.exe not found. Install Android Platform-Tools, or check BlueStacks/LDPlayer is installed.",
+    "開啟 ADB": "Turn on ADB",
+    "完成：等模擬器開好、進到遊戲後就能用背景操控。": "Done. Once the emulator is up and the game is open, background control works.",
+    "沒有完成，請改用手動方式（見說明）。": "Didn't finish. Please do it by hand (see the guide).",
     "（無標題）": "(untitled)", "輔助器自己的視窗": "the assistant's own window",
 }
 
@@ -313,8 +316,9 @@ PHRASES: Dict[str, str] = {
     "screencap 回傳的資料太短（": "screencap returned too little data (", "看不懂 screencap 的格式（": "unknown screencap format (",
     " 格式 ": " format ", "adb 沒回應（": "adb not responding (", " 秒逾時）：": " s timeout): ", "執行 adb 失敗：": "running adb failed: ",
     "連不到模擬器 ": "Can't connect to emulator ",
-    "，也沒找到其他開著 ADB 的模擬器。確認 BlueStacks 有開、設定 → 進階 → ADB 有打開。":
-        ", and no other emulator with ADB is running. Make sure BlueStacks is open and Settings → Advanced → ADB is on.",
+    "，也沒找到其他開著 ADB 的模擬器。確認模擬器（BlueStacks 或雷電）有開、ADB 有打開（可按「開啟 ADB」）。":
+        ", and no other emulator with ADB is running. Make sure the emulator (BlueStacks or LDPlayer) is open and ADB is on (try “Turn on ADB”).",
+    "開啟 ADB 失敗：": "Turning on ADB failed: ",
     "screencap 失敗：": "screencap failed: ", " 失敗：": " failed: ",
     "區域必須落在 0~1 之內且右>左、下>上：": "box must be within 0~1 with right>left, bottom>top: ",
     "擷取範圍不合法：": "invalid capture area: ", "區域必須是 (左, 上, 右, 下) 四個數字：": "box must be 4 numbers (left, top, right, bottom): ",

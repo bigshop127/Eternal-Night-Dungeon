@@ -67,7 +67,7 @@ import vision_state as V  # noqa: E402
 
 # ---------------------------------------------------------------- 外觀（跟水果2048同一套）
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 UI_FONT = "Segoe UI" if i18n.LANG == "en" else "Microsoft JhengHei UI"
 BG = "#1c1f24"
 BG_PANEL = "#262a31"
@@ -673,6 +673,7 @@ class AssistApp(tk.Tk):
         bar.pack(fill="x", padx=12, pady=12)
         self.mode_btn = tk.Button(bar, text="", command=self.toggle_mode, **btn_style())
         self.mode_btn.pack(side="left", padx=2)
+        tk.Button(bar, text="開啟 ADB", command=self.enable_adb, **btn_style()).pack(side="left", padx=2)
         tk.Button(bar, text="① 框選畫面範圍", command=self.start_select, **btn_style()).pack(side="left", padx=2)
         tk.Button(bar, text="② 標記畫面", command=self.open_labeler, **btn_style()).pack(side="left", padx=2)
         self.pause_btn = tk.Button(bar, text="暫停", command=self.toggle_pause, **btn_style())
@@ -791,6 +792,57 @@ class AssistApp(tk.Tk):
             self.flash("已切到背景操控：畫面跟點擊都走 adb，模擬器被蓋住或縮到最小都照跑，滑鼠可以拿去做別的事。", 10)
         else:
             self.flash("已切回前景操控：照框選的範圍擷取、用滑鼠點（模擬器要在最上層）。", 10)
+
+    def enable_adb(self) -> None:
+        """一鍵打開模擬器（BlueStacks／雷電）的 ADB（背景操控需要）：關模擬器 → 改設定檔（先備份）→ 重開。"""
+        import emulators
+        emu = emulators.pick(self.cfg.adb_serial)
+        on = emulators.adb_enabled(emu)
+        if emu is None or on is None:
+            messagebox.showinfo("開啟 ADB", emulators.adb_status_text(emu) + "\n\n"
+                                + emulators.manual_hint(emu.kind if emu else None), parent=self)
+            return
+        if on:
+            self.flash(emulators.adb_status_text(emu), 6)
+            return
+        if getattr(self, "_adb_job", None):
+            return
+        if emulators.needs_close(emu) and not messagebox.askyesno("開啟 ADB", emulators.close_warning(emu), parent=self):
+            return
+        with self.lock:
+            self.engine.stop_autoplay()
+            if self.cfg.adb_serial != emu.serial:          # 之後背景操控就連這一台
+                self.cfg.adb_serial = emu.serial
+                self.cfg.save()
+                if self.engine.adb is not None:
+                    self.engine.adb.serial_wanted = emu.serial
+                    self.engine.adb.forget()
+        msgs: "queue.Queue[str]" = queue.Queue()
+
+        def job() -> None:
+            try:
+                ok = emulators.enable_adb(emu, log=msgs.put)
+            except Exception as e:  # noqa: BLE001 — 什麼錯都要讓使用者看到
+                msgs.put("開啟 ADB 失敗：" + str(e))
+                ok = False
+            msgs.put("完成：等模擬器開好、進到遊戲後就能用背景操控。" if ok else "沒有完成，請改用手動方式（見說明）。")
+            msgs.put("")                       # 結束記號
+
+        def poll() -> None:
+            try:
+                while True:
+                    m = msgs.get_nowait()
+                    if m == "":
+                        self._adb_job = None
+                        return
+                    self.flash(m, 10)
+            except queue.Empty:
+                pass
+            self.after(200, poll)
+
+        self._adb_job = threading.Thread(target=job, daemon=True)
+        self._adb_job.start()
+        self.after(200, poll)
 
     def _sync_region_info(self) -> None:
         if self.engine.background:
