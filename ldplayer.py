@@ -1,6 +1,6 @@
 """雷電模擬器（LDPlayer 9／14…）：找安裝位置、列出有哪些模擬器（多開）、各自的 ADB 位址、ADB 有沒有打開，以及「一鍵打開 ADB」。
 
-（五個遊戲輔助器共用這份，正本在 Stephen-Curry-Assistant，改了要同步。）
+（五個遊戲輔助器共用這份，正本在 Merry-Merge-Assistant，改了要同步。）
 
 2026-12-16 在 LDPlayer 14.0.36 實測：
 - 雷電的「設定 → 其他設定 → ADB 調試 → 開啟本地連接」＝ `vms\\config\\leidian<編號>.config`（JSON）裡的

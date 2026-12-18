@@ -1,4 +1,4 @@
-"""BlueStacks／雷電清單與「開啟 ADB」的離線測試（五個遊戲輔助器共用，正本在 Stephen-Curry-Assistant）。
+"""BlueStacks／雷電清單與「開啟 ADB」的離線測試（五個遊戲輔助器共用，正本在 Merry-Merge-Assistant）。
 
 不開模擬器、不執行任何外部程式：subprocess 全部換成會報錯的假物件。
 """

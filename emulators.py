@@ -1,6 +1,6 @@
 """BlueStacks＋雷電放在一起看：面板的模擬器清單、「開啟 ADB」按鈕都走這裡。
 
-（五個遊戲輔助器共用這份，正本在 Stephen-Curry-Assistant，改了要同步。）
+（五個遊戲輔助器共用這份，正本在 Merry-Merge-Assistant，改了要同步。）
 """
 from __future__ import annotations
 

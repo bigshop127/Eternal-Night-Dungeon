@@ -1,4 +1,4 @@
-"""（五個遊戲輔助器共用這份，正本在 Stephen-Curry-Assistant，改了要同步。）
+"""（五個遊戲輔助器共用這份，正本在 Merry-Merge-Assistant，改了要同步。）
 
 BlueStacks 5 的設定檔：列出有哪些模擬器（多開）、各自的 ADB 埠、ADB 有沒有打開，以及「一鍵打開 ADB」。
 

@@ -1,6 +1,6 @@
 """檢查更新／自動更新 —— 五個遊戲輔助器共用同一份檔案（改了要同步到每個 repo，測試在 test_updater.py）。
 
-Stephen-Curry-Assistant／Fruit-Assist-bot／Gem-Sort／Eternal-Night-Dungeon／wall-attacking-assistant-bot
+Merry-Merge-Assistant／Fruit-Assist-bot／Gem-Sort／Eternal-Night-Dungeon／wall-attacking-assistant-bot
 
 三種安裝方式，自動判斷：
   git  ── 程式資料夾裡有 .git（git clone 下來的）：git fetch 看 main 有沒有新 commit，
