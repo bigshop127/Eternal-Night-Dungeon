@@ -202,7 +202,10 @@ class AdbBackend:
             self._serial = self.serial_wanted
             return self._serial
         host = self.serial_wanted.rsplit(":", 1)[0] if ":" in self.serial_wanted else "127.0.0.1"
-        alive = [sr for sr in emulator_serials(host) if try_connect(path, sr)]
+        # BlueStacks 一律在 127.0.0.1；存的位址若是雷電的 127.0.0.2:…，只掃那個主機會永遠找不到 BlueStacks
+        # （12/20 寶石排序實機：測過雷電後 adb_serial 留在 127.0.0.2:5555，改開 BlueStacks 就一直「連不到模擬器」）
+        cands = emulator_serials(host) + (emulator_serials() if host != "127.0.0.1" else [])
+        alive = [sr for sr in dict.fromkeys(cands) if try_connect(path, sr)]
         if not alive:
             raise AdbError(f"連不到模擬器 {self.serial_wanted}，也沒找到其他開著 ADB 的模擬器。"
                            f"確認模擬器（BlueStacks 或雷電）有開、ADB 有打開（可按「開啟 ADB」）。")

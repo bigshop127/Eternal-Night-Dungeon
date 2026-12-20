@@ -295,6 +295,11 @@ def test_adb():
         except A.AdbError as e:
             ok = "ADB" in str(e)
         check("一台都沒有 → 清楚的錯誤訊息（叫你開 BlueStacks 的 ADB）", ok)
+        # 12/20：測過雷電後設定留著 127.0.0.2:5555，改開 BlueStacks（127.0.0.1）舊版只掃 127.0.0.2 → 永遠找不到
+        A.try_connect = lambda path, serial: serial == "127.0.0.1:5555"
+        b4 = A.AdbBackend("127.0.0.2:5555", (1161, 654), adb_path="adb", runner=runner)
+        b4.grab()
+        check("存的是雷電位址、開的是 BlueStacks → 改連 127.0.0.1:5555", b4.serial == "127.0.0.1:5555", f"{b4.serial}")
     finally:
         A.try_connect = orig
 
