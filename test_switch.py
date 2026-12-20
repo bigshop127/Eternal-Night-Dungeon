@@ -277,6 +277,42 @@ def test_adb():
         check("拖曳走 input swipe，時間換成毫秒", sw[4:] == ("swipe", "640", "551", "640", "220", "350"), f"{sw}")
         check("虛擬範圍是 (0,0,寬,高)、不會被別的視窗擋住",
               A.AdbTracker(b).current() == (b.region(), None) and A.AdbTracker(b).blocker(5, 5) is None)
+
+        # 12/20：BlueStacks 開第二台時 adb 服務被重啟、連線斷掉 → 舊版截圖／點擊失敗一次就出錯
+        orig_sleep = A.time.sleep
+        A.time.sleep = lambda s: None
+        A.try_connect = lambda path, serial: serial in ("127.0.0.1:5555", "127.0.0.1:5565")
+        fail = {"n": 1, "err": b"error: device '127.0.0.1:5555' not found"}
+
+        def flaky(path, *args, timeout=10.0):
+            if fail["n"] > 0:
+                calls.append(args)
+                fail["n"] -= 1
+                p = FakeProc()
+                p.returncode, p.stdout, p.stderr = 1, b"", fail["err"]
+                return p
+            return runner(path, *args, timeout=timeout)
+        try:
+            calls.clear()
+            b5 = A.AdbBackend("127.0.0.1:5565", (1161, 654), adb_path="adb", runner=flaky)
+            b5._last_good = "127.0.0.1:5555"
+            b5.grab()
+            check("截圖斷線 → 重連再截成功，先試上次成功的那台", calls[-1][1] == "127.0.0.1:5555", f"{calls[-1]}")
+            calls.clear()
+            fail["n"] = 1
+            b5.click(100, 100)
+            check("點擊遇到「連線斷了」→ 重連後重送一次", sum(1 for c in calls if "tap" in c) == 2, f"{calls}")
+            b5.grab()                          # 先量好解析度：點擊前不必再截圖
+            calls.clear()
+            fail.update(n=1, err=b"some other failure")
+            try:
+                b5.click(100, 100)
+                ok = False
+            except A.AdbError:
+                ok = True
+            check("其他錯誤 → 不重送（避免點兩下）", ok and sum(1 for c in calls if "tap" in c) == 1, f"{calls}")
+        finally:
+            A.time.sleep = orig_sleep
     finally:
         A.try_connect = orig
 

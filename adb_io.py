@@ -18,6 +18,7 @@ import shutil
 import socket
 import subprocess
 import threading
+import time
 from typing import Callable, List, Optional, Tuple
 
 import numpy as np
@@ -42,6 +43,17 @@ KILL_GRACE = 3.0     # adb 逾時砍掉後最多再等幾秒收尾
 
 class AdbError(OSError):
     """adb 出問題（找不到 adb、連不上模擬器、截圖失敗…）。是 OSError，Engine 既有的例外處理接得住。"""
+
+
+# adb 背景服務被別的程式重啟（例如 BlueStacks 開第二台時用它自己的舊版 adb：
+# 「adb server version (36) doesn't match this client (41); killing...」）→ 網路連線斷掉、「device not found」。
+# 這種錯誤代表指令根本沒送到模擬器，重新連線再做一次是安全的（12/20 寶石排序實機第 33 關因此停手）。
+_CONN_LOST = ("not found", "offline", "error: closed", "no devices", "no emulators", "doesn't match this client")
+
+
+def connection_lost(stderr: bytes) -> bool:
+    text = stderr.decode("utf-8", "replace").lower()
+    return any(k in text for k in _CONN_LOST)
 
 
 def find_adb() -> str:
@@ -178,6 +190,7 @@ class AdbBackend:
         self._run = runner or run          # 測試用：換成假的 adb
         self._chooser = chooser
         self._serial: Optional[str] = None
+        self._last_good: Optional[str] = None   # 上一次成功的那台：斷線重連時先試它（開著好幾台時不會跑錯台）
         self._dev_size: Optional[Tuple[int, int]] = None
         self._lock = threading.Lock()      # 截圖跟點擊可能從不同執行緒來（面板「標記畫面」vs 背景偵測）
 
@@ -198,6 +211,9 @@ class AdbBackend:
         if self._serial is not None:
             return self._serial
         path = self._path()
+        if self._last_good and self._last_good != self.serial_wanted and try_connect(path, self._last_good):
+            self._serial = self._last_good
+            return self._serial
         if try_connect(path, self.serial_wanted):
             self._serial = self.serial_wanted
             return self._serial
@@ -233,8 +249,16 @@ class AdbBackend:
             try:
                 img = self._screencap_from(self._path(), serial)
             except AdbError:
+                # 斷線（見 connection_lost）重新連一次通常就好
                 self.forget()
-                raise
+                time.sleep(0.5)
+                serial = self._resolve()
+                try:
+                    img = self._screencap_from(self._path(), serial)
+                except AdbError:
+                    self.forget()
+                    raise
+            self._last_good = serial
         self._dev_size = (img.shape[1], img.shape[0])
         return img
 
@@ -257,6 +281,13 @@ class AdbBackend:
         with self._lock:
             serial = self._resolve()
             proc = self._run(self._path(), "-s", serial, "shell", *args, timeout=timeout)
+            if proc.returncode != 0 and connection_lost(proc.stderr):
+                self.forget()
+                time.sleep(0.5)
+                serial = self._resolve()
+                proc = self._run(self._path(), "-s", serial, "shell", *args, timeout=timeout)
+            if proc.returncode == 0:
+                self._last_good = serial
         if proc.returncode != 0:
             self.forget()
             raise AdbError(f"adb {' '.join(args[:2])} 失敗：{proc.stderr.decode('utf-8', 'replace').strip()}")
